@@ -7,11 +7,15 @@ export default function useSelection(review) {
   const [draft, setDraft] = useState(null);
   const [focusSource, setFocusSource] = useState(null);
   const [activeDoc, setActiveDoc] = useState(() => highlightFor(review, firstFlaggedId(), null).document);
+  // Counters, not booleans: bumping one tells DocumentPane / TermRow to scroll into view.
+  // Clicking a clause in the document selects its term without scrolling the document.
   const [revealTick, setRevealTick] = useState(1);
   const [rowRevealTick, setRowRevealTick] = useState(0);
 
   const reveal = () => setRevealTick(tick => tick + 1);
 
+  // `review` is passed when the caller has just computed a new state that React hasn't applied yet.
+  // `draft` undefined means keep the open editor if it's for this field, otherwise close it.
   function select(fieldId, { scroll = true, review: current = review, draft: nextDraft } = {}) {
     const kept = nextDraft !== undefined ? nextDraft : draft?.fieldId === fieldId ? draft : null;
     setDraft(kept);

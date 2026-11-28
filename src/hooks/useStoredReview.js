@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { STORAGE_KEY, createState, restoreState, serializeState } from '../review/model.mjs';
 
+// localStorage can throw (private mode, blocked storage). The app still works, it just won't save.
 function load() {
   try {
     return { review: restoreState(localStorage.getItem(STORAGE_KEY) || '') || createState(), storageOk: true };

@@ -15,6 +15,8 @@ export const nextOpenFlag = review => FIELDS.find(field => isOpenFlag(review, fi
 
 export const changedFields = review => FIELDS.filter(field => review.fields[field.id].value !== field.initial);
 
+// While a conflict editor is open, highlight the option being considered,
+// not the source that was previously saved.
 export function highlightFor(review, fieldId, draft) {
   const field = fieldById(fieldId);
   if (!field) return null;

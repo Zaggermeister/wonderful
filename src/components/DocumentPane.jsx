@@ -9,6 +9,7 @@ export default function DocumentPane({ activeDoc, target, revealTick, onSelectDo
   const scrollRef = useRef(null);
   const doc = DOCUMENTS.find(d => d.id === activeDoc);
 
+  // Only scroll when asked to (revealTick), not on every render.
   useEffect(() => {
     const pane = scrollRef.current;
     const hit = pane?.querySelector('.clause.hit');

@@ -5,6 +5,7 @@ export function formatValue(field, value) {
   if (field.type === 'money') return `R ${Number(value).toLocaleString('en-ZA')}`;
   if (field.type === 'percent') return `${value}% p.a.`;
   if (field.type === 'date') {
+    // Midday UTC so the date doesn't shift a day in timezones behind or ahead of UTC.
     return new Date(`${value}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   }
   return value;

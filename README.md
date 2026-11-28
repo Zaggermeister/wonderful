@@ -50,6 +50,22 @@ Built with React 18 and Vite. Radix provides the accessible confirmation dialog;
 4. Cover more of the real field schema and cross-checks (currency against the amount, dates in order, covenants), plus terms that come from more than one document.
 5. Define the downstream contract: versioning, failed delivery, and re-sending after a reopen.
 
+## Implementation notes
+
+Things that aren't obvious from reading the code:
+
+- **The review rules live outside React.** `src/review/model.mjs` holds the rules (validation, accept, approve, reopen) as pure functions: each takes a state and returns a new one. `src/review/data.mjs` holds the deal. Neither imports React, so the tests run with plain `node --test`.
+- **Deal-specific rules are data.** A conflict lists its competing values in `options`, and date ordering uses `after` / `notBefore` on the field. The model reads these generically, so it has no `if (field === 'amount')` checks.
+- **Editing one date can un-accept another.** Changing the agreement date clears the acceptance of maturity and the effective date, because their validity depends on it.
+- **A saved approval has to prove itself.** Drafts are saved in `localStorage`. On load, an "approved" review is only trusted if its snapshot still matches and every field is still valid, otherwise a fresh review starts. Bump `STORAGE_KEY` whenever the saved shape changes.
+- **The highlighted clause follows what you're considering.** While resolving the conflict, the document shows the option you've picked, before you save it.
+- **Scrolling is triggered by counters.** `revealTick` and `rowRevealTick` in `useSelection` are bumped when the document or term list should scroll. That's how selecting a term scrolls the document, but clicking a clause in the document doesn't.
+- **Enter saves, except in the reason box.** Enter accepts from single-line inputs. The conflict reason is a textarea, so Enter adds a new line there.
+- **Dialogs use Radix.** It handles Escape, focus trapping and returning focus. The plain-JS version used a native `<dialog>`, whose leftover `returnValue` let Escape count as "OK".
+- **Dates are formatted at midday UTC,** so a date like 12 Jun 2026 doesn't shift by a day in other timezones.
+- **Caching:** nginx serves `index.html` with `no-cache` and the hashed files in `/assets/` with a one-year cache. A rebuild changes the asset filenames, so browsers never run stale code.
+- **The diagram** in `docs/` is exported from `review-flow.mmd` with plain-text labels (`htmlLabels: false`), because some Markdown viewers drop HTML labels inside an SVG image.
+
 ## Prototype boundaries
 
 Review progress is saved in the browser only. There is no authentication, shared storage, real PDF rendering, AI extraction or live downstream integration. "Approve and send" simulates the handoff, and the approved record can be downloaded as JSON. All names, documents and figures are fictional.

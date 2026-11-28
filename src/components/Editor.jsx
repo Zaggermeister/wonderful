@@ -53,6 +53,7 @@ export default function Editor({ field, draft, onChange, onSave, onCancel }) {
 
   function handleKeyDown(event) {
     if (event.key === 'Escape') onCancel();
+    // Enter saves from single-line inputs only, so the conflict reason textarea can still take new lines.
     if (event.key === 'Enter' && event.target.matches('input.input')) {
       event.preventDefault();
       onSave();
