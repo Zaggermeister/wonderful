@@ -1,5 +1,6 @@
 import { DEAL, FIELDS, FREQUENCIES } from './data.mjs';
 
+// Bump this whenever the saved state's shape changes, so old drafts are ignored.
 export const STORAGE_KEY = 'aurora-review-za-v1';
 
 const EDITABLE_KEYS = ['value', 'sourceIndex', 'resolution', 'note'];
@@ -23,6 +24,7 @@ function assertEditable(state) {
 
 function record(state, action, fieldId, detail = '') {
   const last = state.activity[0];
+  // Typing in one field shouldn't flood the history, so repeat edits replace the last event.
   if (action === 'updated' && last?.action === 'updated' && last.fieldId === fieldId) state.activity.shift();
   state.activity.unshift({ action, fieldId, detail, at: new Date().toISOString() });
   state.activity.length = Math.min(state.activity.length, MAX_EVENTS);
@@ -80,6 +82,8 @@ export function validateField(state, fieldId) {
     || checkDateOrder(state, field, item);
 }
 
+// Changing the agreement date can make maturity or the effective date invalid,
+// so their acceptance is cleared too.
 const dependentsOf = fieldId => FIELDS.filter(field => field.after === fieldId || field.notBefore === fieldId);
 
 export function updateField(state, fieldId, patch) {
@@ -188,6 +192,8 @@ const isValidItem = (field, item) =>
   typeof item.confirmed === 'boolean' && typeof item.resolution === 'string' &&
   Number.isInteger(item.sourceIndex) && Boolean(field.sources[item.sourceIndex]);
 
+// A saved "approved" review is only trusted if the snapshot still matches and every
+// field is still valid, so editing localStorage can't fake an approval.
 const isValidApproval = state =>
   isTimestamp(state.approval?.at) &&
   state.approval.reviewer === DEAL.reviewer &&

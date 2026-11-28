@@ -1,7 +1,12 @@
 .git
 .codex
 .agents
+.claude
 node_modules
+dist
+devScripts
+docs
 tests
 *.md
 *.log
+.env

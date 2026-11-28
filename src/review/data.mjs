@@ -54,6 +54,9 @@ const SOURCES = {
   company: source('certificate', 1, 'company', '1. Registered entity'),
 };
 
+// One entry per extracted term. `initial` is what the AI returned ('' = not found),
+// `issue` is why it was flagged, `options` lists the competing values for a conflict,
+// and `after` / `notBefore` order a date against another field.
 export const FIELDS = [
   {
     id: 'borrower', label: 'Borrower legal name', type: 'text',
