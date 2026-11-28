@@ -1,0 +1,21 @@
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+    A["Deal documents<br/>agreement, amendment, schedule, certificate"] --> B["AI extraction<br/>value + source clause + flag per term"]
+    B --> C["Review screen<br/>documents left, terms right"]
+    C --> D{"Is the term flagged?"}
+
+    D -- "Conflict" --> E["Choose between the two amounts<br/>and record a reason"]
+    D -- "Low confidence" --> F["Check against the clause<br/>and correct if needed"]
+    D -- "Missing" --> G["Enter the value<br/>from the source document"]
+    D -- "Not flagged" --> H["Check against the clause<br/>Accept one by one or in a batch"]
+
+    E --> I["Term accepted"]
+    F --> I
+    G --> I
+    H --> I
+
+    I --> J{"All 12 terms accepted?"}
+    J -- "No" --> C
+    J -- "Yes" --> K["Approve and send<br/>shows every change from the AI's values"]
+    K --> L["Record locked and sent<br/>to loan booking (simulated)"]
+    L -. "Reopen review<br/>clears all acceptances" .-> C

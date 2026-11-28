@@ -1,0 +1,7 @@
+.git
+.codex
+.agents
+node_modules
+tests
+*.md
+*.log
