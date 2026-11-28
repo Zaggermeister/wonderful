@@ -16,11 +16,15 @@ docker compose up --build -d
 
 Then open **http://localhost:3000**. To use another port with Docker, set `PORT=3001` in a `.env` file next to `docker-compose.yml`.
 
-Tests (Node.js 20+):
+Tests and local development (Node.js 20+):
 
 ```sh
-node --test tests/*.test.mjs
+npm install
+npm test        # review-rule tests
+npm run dev     # Vite dev server on http://localhost:3000
 ```
+
+Built with React 18 and Vite. Radix provides the accessible confirmation dialog; everything else is plain CSS.
 
 ## Assumptions
 

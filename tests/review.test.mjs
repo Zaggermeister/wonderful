@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FIELDS, DOCUMENTS } from '../public/data.mjs';
-import { createState, updateField, resolveConflict, confirmField, unconfirmField, validateField, reviewProgress, approve, reopen, exportReview, restoreState, serializeState } from '../public/model.mjs';
+import { FIELDS, DOCUMENTS } from '../src/review/data.mjs';
+import { createState, updateField, resolveConflict, confirmField, unconfirmField, validateField, reviewProgress, approve, reopen, exportReview, restoreState, serializeState } from '../src/review/model.mjs';
 
 function readyReview() {
   let state = resolveConflict(createState(), 'amount', 'amended', 'Clause 2 replaces clause 2.2 from 1 July 2026.');
