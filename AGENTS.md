@@ -10,7 +10,7 @@ A clickable prototype for Aurora Bank deal managers. They review AI-extracted lo
 
 ```sh
 docker compose up --build -d    # build with Vite and serve on :3000 (nginx); rebuild after every change
-npm test                        # model tests (node --test, Node 20+)
+npm test                        # model and selector tests (node --test, Node 20+)
 npm run build                   # production build into dist/ (also run inside the Docker image)
 ```
 
@@ -22,11 +22,15 @@ React 18 + Vite. The only runtime libraries are React and `@radix-ui/react-dialo
 | --- | --- |
 | `src/review/data.mjs` | The deal, its documents (page → clause excerpts) and the 12 extracted fields. Each field carries its sources, flag and rules (conflict `options`, `after`/`notBefore` date ordering) |
 | `src/review/model.mjs` | Review rules as pure functions: `state → new state`. Validation, confirm/unconfirm, conflict resolution, approve/reopen, export, and restoring saved state |
-| `src/App.jsx` | Holds the review state and UI state (selection, open editor, dialog), calls model functions, saves to `localStorage` |
+| `src/App.jsx` | Wires it together: review actions (accept, save, approve, reopen, reset), dialogs and toasts |
+| `src/hooks/useStoredReview.js` | Review state, loaded from and saved to `localStorage` |
+| `src/hooks/useSelection.js` | Which term is selected, the open editor draft, which document and clause are shown |
+| `src/review/selectors.js` | Pure questions about a review (open flags, bulk-acceptable terms, which clause to highlight). Tested in `tests/selectors.test.mjs` |
 | `src/components/` | Presentational pieces: `TopBar`, `DocumentPane`, `TermsPane`, `TermRow`, `Editor`, `ConfirmDialog` (Radix), `Toast` |
 | `src/format.js` | Display formatting: money, dates, source labels |
+| `src/download.js` | Saves the exported record as a JSON file |
 | `src/styles.css` | All styling. Colour tokens are on `:root`. Plain CSS, no CSS-in-JS or utility framework |
-| `tests/review.test.mjs` | Tests for the model. No DOM |
+| `tests/*.test.mjs` | Tests for the model and selectors. No DOM |
 | `docs/review-flow.mmd` → `.svg` | The README's process diagram. If the review flow changes, edit the `.mmd` and re-export the SVG with plain-text labels (`htmlLabels: false`, already set in the file) |
 
 ## Rules

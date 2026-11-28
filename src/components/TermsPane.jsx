@@ -1,5 +1,6 @@
 import { FIELDS } from '../review/data.mjs';
 import { reviewProgress } from '../review/model.mjs';
+import { isCleanPending, isOpenFlag } from '../review/selectors.js';
 import { dateTimeLabel } from '../format.js';
 import TermRow from './TermRow.jsx';
 
@@ -18,8 +19,9 @@ function ApprovedBanner({ approval, actions }) {
   );
 }
 
-function Footer({ review, cleanCount, actions }) {
+function Footer({ review, actions }) {
   const progress = reviewProgress(review);
+  const cleanCount = FIELDS.filter(field => isCleanPending(review, field)).length;
   const remaining = progress.total - progress.confirmed;
   return (
     <footer className="terms-foot">
@@ -41,9 +43,9 @@ function Footer({ review, cleanCount, actions }) {
   );
 }
 
-export default function TermsPane({ review, selected, draft, rowRevealTick, isOpenFlag, cleanCount, actions }) {
+export default function TermsPane({ review, selected, draft, rowRevealTick, actions }) {
   const approved = review.status === 'approved';
-  const flagged = approved ? [] : FIELDS.filter(isOpenFlag);
+  const flagged = approved ? [] : FIELDS.filter(field => isOpenFlag(review, field));
   const others = FIELDS.filter(field => !flagged.includes(field));
   const title = approved ? 'Approved terms' : flagged.length ? 'Other extracted terms' : 'Extracted terms';
 
@@ -74,7 +76,7 @@ export default function TermsPane({ review, selected, draft, rowRevealTick, isOp
         <h2 className="section-title">{title}</h2>
         <ul className="rows">{others.map(row)}</ul>
       </div>
-      {!approved && <Footer review={review} cleanCount={cleanCount} actions={actions} />}
+      {!approved && <Footer review={review} actions={actions} />}
     </section>
   );
 }
