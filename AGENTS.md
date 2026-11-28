@@ -19,9 +19,9 @@ There is no build step, package.json or npm install. Keep it that way.
 
 | File | Role |
 | --- | --- |
-| `public/data.mjs` | The deal, its documents (page → clause excerpts), the 12 extracted fields with source references, and `formatValue` |
+| `public/data.mjs` | The deal, its documents (page → clause excerpts) and the 12 extracted fields. Each field carries its sources, flag and rules (conflict `options`, `after`/`notBefore` date ordering) |
 | `public/model.mjs` | Review rules as pure functions: `state → new state`. Validation, confirm/unconfirm, conflict resolution, approve/reopen, export, and restoring saved state |
-| `public/app.mjs` | UI only. Renders from state, handles events, saves to `localStorage` |
+| `public/app.mjs` | UI only. Renders from state, formats values for display, maps button `data-act` names to `ACTIONS`, saves to `localStorage` |
 | `public/styles.css` | All styling. Colour tokens are on `:root` |
 | `tests/review.test.mjs` | Tests for the model. No DOM |
 | `docs/review-flow.mmd` → `.svg` | The README's process diagram. If the review flow changes, edit the `.mmd` and re-export the SVG with plain-text labels (`htmlLabels: false`, already set in the file) |
@@ -30,10 +30,11 @@ There is no build step, package.json or npm install. Keep it that way.
 
 - **Review logic belongs in `model.mjs`, never in `app.mjs`.** If the UI needs a new transition, add a pure function to the model and a test for it. The UI must not change `state` directly.
 - **Model functions return a new state.** They clone and never mutate the input. They throw an `Error` with a message a reviewer can read, and the UI shows that message as is.
+- **Deal-specific rules go in the field data, not in `if (fieldId === …)` checks.** The model reads `options`, `after` and `notBefore` generically.
 - **Keep the review invariants:**
   - Nothing is accepted by default. Every field needs an explicit confirm.
-  - Editing a value clears that field's confirmation. Editing the agreement date also clears the dependent dates.
-  - The facility-amount conflict needs a chosen resolution, the matching source and a reason.
+  - Editing a value clears that field's confirmation. Editing a field also clears fields whose date rules depend on it.
+  - A conflict needs a chosen option, that option's value and source, and a reason.
   - Approval needs all 12 fields confirmed and valid. It stores a snapshot and locks editing.
   - Reopening clears every confirmation.
   - The AI's original value (`field.initial`) is never overwritten. It stays visible and goes out in the export.

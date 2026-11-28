@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FIELDS, DOCUMENTS } from '../public/data.mjs';
-import { createState, updateField, resolveConflict, confirmField, validateField, reviewProgress, approve, reopen, exportReview, restoreState, serializeState } from '../public/model.mjs';
+import { createState, updateField, resolveConflict, confirmField, unconfirmField, validateField, reviewProgress, approve, reopen, exportReview, restoreState, serializeState } from '../public/model.mjs';
 
 function readyReview() {
-  let state = resolveConflict(createState(), 'amended', 'Clause 2 replaces clause 2.2 from 1 July 2026.');
+  let state = resolveConflict(createState(), 'amount', 'amended', 'Clause 2 replaces clause 2.2 from 1 July 2026.');
   state = updateField(state, 'margin', { value: '2.50', note: 'Corrected against clause 8.1.' });
   state = updateField(state, 'frequency', { value: 'Quarterly' });
   for (const field of FIELDS) state = confirmField(state, field.id);
@@ -39,7 +39,7 @@ test('a missing field cannot be confirmed and can be completed with scheduled fr
 test('conflict requires an explicit decision and reviewer reason', () => {
   let state = createState();
   assert.throws(() => confirmField(state, 'amount'), /Resolve the conflicting/);
-  state = resolveConflict(state, 'amended', '');
+  state = resolveConflict(state, 'amount', 'amended', '');
   assert.throws(() => confirmField(state, 'amount'), /Record a reason/);
   state = updateField(state, 'amount', { note: 'Effective-date clause explicitly supersedes original.' });
   state = confirmField(state, 'amount');
@@ -49,13 +49,13 @@ test('conflict requires an explicit decision and reviewer reason', () => {
 });
 
 test('changing a conflict value or citation away from its decision blocks confirmation', () => {
-  const state = resolveConflict(createState(), 'amended', 'Use effective replacement clause.');
-  assert.match(validateField(updateField(state, 'amount', { sourceIndex: 0 }), 'amount'), /amendment source/);
+  const state = resolveConflict(createState(), 'amount', 'amended', 'Use effective replacement clause.');
+  assert.match(validateField(updateField(state, 'amount', { sourceIndex: 0 }), 'amount'), /matching source/);
   assert.match(validateField(updateField(state, 'amount', { value: '310000000' }), 'amount'), /300,000,000/);
 });
 
 test('reviewer can retain original only with explicit reason and corresponding evidence', () => {
-  let state = resolveConflict(createState(), 'original', 'Review scope is original commitment; escalated amendment separately.');
+  let state = resolveConflict(createState(), 'amount', 'original', 'Review scope is original commitment; escalated amendment separately.');
   state = confirmField(state, 'amount');
   assert.equal(state.fields.amount.sourceIndex, 0);
   assert.equal(state.fields.amount.value, '250000000');
@@ -86,7 +86,7 @@ test('numeric, date, currency and frequency validation reject invalid values', (
     ['amount', ['0', '-5', '1e7', 'NaN', '250,000,000', '1.234', '9'.repeat(400)]],
     ['margin', ['0', '-1', '101', '2,5', 'Infinity', '2.12345']],
     ['signingDate', ['2026-02-30', '2026-13-01', '2026-6-1', 'garbage']],
-    ['currency', ['USD']], ['frequency', ['Every so often']],
+    ['currency', ['rand', 'za', 'ZA', 'ZARR']], ['frequency', ['Every so often']],
   ]) for (const value of values) assert.ok(validateField(updateField(createState(), fieldId, { value }), fieldId), `${fieldId} should reject ${value}`);
 });
 
@@ -169,8 +169,7 @@ test('reset creates independent original data after an approved review', () => {
   assert.equal(oldState.fields.margin.value, '2.50');
 });
 
-test('undoing an acceptance returns the term to pending without changing its value', async () => {
-  const { unconfirmField } = await import('../public/model.mjs');
+test('undoing an acceptance returns the term to pending without changing its value', () => {
   let state = confirmField(createState(), 'lender');
   assert.equal(reviewProgress(state).confirmed, 1);
   state = unconfirmField(state, 'lender');

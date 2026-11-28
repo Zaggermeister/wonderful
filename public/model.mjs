@@ -1,119 +1,208 @@
-import { DEAL, FIELDS } from './data.mjs';
+import { DEAL, FIELDS, FREQUENCIES } from './data.mjs';
 
 export const STORAGE_KEY = 'aurora-review-za-v1';
+
+const EDITABLE_KEYS = ['value', 'sourceIndex', 'resolution', 'note'];
+const EVENT_ACTIONS = ['updated', 'confirmed', 'approved', 'reopened'];
+const MAX_EVENTS = 100;
+
+const clone = value => structuredClone(value);
+const fieldById = id => FIELDS.find(field => field.id === id);
+
 export function createState() {
-  return { version: 1, dealId: DEAL.id, status: 'draft', fields: Object.fromEntries(FIELDS.map(field => [field.id, { value: field.initial, sourceIndex: 0, confirmed: false, resolution: '', note: '' }])), activity: [], approval: null };
+  const fields = {};
+  for (const field of FIELDS) {
+    fields[field.id] = { value: field.initial, sourceIndex: 0, confirmed: false, resolution: '', note: '' };
+  }
+  return { version: 1, dealId: DEAL.id, status: 'draft', fields, activity: [], approval: null };
 }
-const clone = value => JSON.parse(JSON.stringify(value));
-function log(state, action, fieldId, detail = '') {
-  if (action === 'updated' && state.activity[0]?.action === action && state.activity[0]?.fieldId === fieldId) state.activity.shift();
-  state.activity.unshift({ action, fieldId, detail, at: new Date().toISOString() });
-  state.activity = state.activity.slice(0, 100);
-}
-function editable(state) {
+
+function assertEditable(state) {
   if (state.status === 'approved') throw new Error('Reopen this review before making changes.');
 }
+
+function record(state, action, fieldId, detail = '') {
+  const last = state.activity[0];
+  if (action === 'updated' && last?.action === 'updated' && last.fieldId === fieldId) state.activity.shift();
+  state.activity.unshift({ action, fieldId, detail, at: new Date().toISOString() });
+  state.activity.length = Math.min(state.activity.length, MAX_EVENTS);
+}
+
+const isIsoDate = value =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) &&
+  new Date(value).toISOString().slice(0, 10) === value;
+
+const isDecimal = (value, places) =>
+  new RegExp(`^\\d+(\\.\\d{1,${places}})?$`).test(value) && Number.isFinite(Number(value));
+
+const TYPE_CHECKS = {
+  text: () => '',
+  money: value => isDecimal(value, 2) && Number(value) > 0
+    ? '' : 'Enter a positive amount with up to two decimal places.',
+  percent: value => isDecimal(value, 4) && Number(value) > 0 && Number(value) <= 100
+    ? '' : 'Enter a rate greater than 0 and no more than 100.',
+  date: value => isIsoDate(value) ? '' : 'Enter a valid date.',
+  currency: value => /^[A-Z]{3}$/.test(value) ? '' : 'Enter a three-letter ISO currency code, e.g. ZAR.',
+  frequency: value => FREQUENCIES.includes(value) ? '' : 'Select a payment frequency.',
+};
+
+function checkConflict(field, item) {
+  const option = field.options.find(candidate => candidate.key === item.resolution);
+  if (!option) return 'Resolve the conflicting values before confirming.';
+  if (item.value !== option.value || item.sourceIndex !== option.sourceIndex) {
+    return `This choice must use ${Number(option.value).toLocaleString('en-GB')} and its matching source.`;
+  }
+  if (!item.note.trim()) return 'Record a reason for your conflict decision.';
+  return '';
+}
+
+function checkDateOrder(state, field, item) {
+  if (field.after) {
+    const other = fieldById(field.after);
+    if (item.value <= state.fields[other.id].value) return `${field.label} must fall after the ${other.label.toLowerCase()}.`;
+  }
+  if (field.notBefore) {
+    const other = fieldById(field.notBefore);
+    if (item.value < state.fields[other.id].value) return `${field.label} must not precede the ${other.label.toLowerCase()}.`;
+  }
+  return '';
+}
+
 export function validateField(state, fieldId) {
-  const field = FIELDS.find(item => item.id === fieldId);
+  const field = fieldById(fieldId);
   const item = state.fields[fieldId];
   if (!field || !item) return 'Unknown field.';
   if (!item.value.trim()) return 'Enter a value supported by the source document.';
-  if (field.type === 'currency' && item.value !== 'ZAR') return 'This fictional facility is denominated in ZAR. Verify the currency in clause 2.1.';
-  if (field.type === 'money' && (!/^\d+(\.\d{1,2})?$/.test(item.value) || !Number.isFinite(Number(item.value)) || Number(item.value) <= 0)) return 'Enter a positive amount with up to two decimal places.';
-  if (field.type === 'percent' && (!/^\d+(\.\d{1,4})?$/.test(item.value) || Number(item.value) <= 0 || Number(item.value) > 100)) return 'Enter a margin greater than 0 and no more than 100.';
-  if (field.type === 'date' && (!/^\d{4}-\d{2}-\d{2}$/.test(item.value) || Number.isNaN(Date.parse(item.value)) || new Date(item.value).toISOString().slice(0, 10) !== item.value)) return 'Enter a valid date.';
-  if (field.type === 'frequency' && !['Monthly', 'Quarterly', 'Semi-annually', 'Annually'].includes(item.value)) return 'Select a payment frequency.';
   if (!Number.isInteger(item.sourceIndex) || !field.sources[item.sourceIndex]) return 'Select supporting evidence.';
-  if (field.issue === 'conflict') {
-    if (!['amended', 'original'].includes(item.resolution)) return 'Resolve the conflicting amounts before confirming.';
-    if (item.resolution === 'amended' && (item.value !== field.amendment || item.sourceIndex !== 1)) return 'The amendment decision must use ZAR 300,000,000 and the amendment source.';
-    if (item.resolution === 'original' && (item.value !== field.initial || item.sourceIndex !== 0)) return 'The original decision must use ZAR 250,000,000 and the original source.';
-    if (!item.note.trim()) return 'Record a reason for your conflict decision.';
-  }
-  if (fieldId === 'maturity' && item.value <= state.fields.signingDate.value) return 'Maturity must fall after the agreement date.';
-  if (fieldId === 'effectiveDate' && item.value < state.fields.signingDate.value) return 'The amendment effective date must not precede the agreement date.';
-  return '';
+
+  return TYPE_CHECKS[field.type](item.value)
+    || (field.issue === 'conflict' ? checkConflict(field, item) : '')
+    || checkDateOrder(state, field, item);
 }
+
+const dependentsOf = fieldId => FIELDS.filter(field => field.after === fieldId || field.notBefore === fieldId);
+
 export function updateField(state, fieldId, patch) {
-  editable(state);
+  assertEditable(state);
   const next = clone(state);
-  const current = next.fields[fieldId];
-  if (!current) throw new Error('Unknown field.');
-  const allowed = Object.fromEntries(Object.entries(patch).filter(([key]) => ['value', 'sourceIndex', 'resolution', 'note'].includes(key)));
-  if (Object.entries(allowed).every(([key, value]) => current[key] === value)) return next;
-  Object.assign(current, allowed, { confirmed: false });
-  if (fieldId === 'signingDate') {
-    next.fields.maturity.confirmed = false;
-    next.fields.effectiveDate.confirmed = false;
-  }
-  log(next, 'updated', fieldId, current.value);
+  const item = next.fields[fieldId];
+  if (!item) throw new Error('Unknown field.');
+
+  const changes = Object.fromEntries(Object.entries(patch).filter(([key]) => EDITABLE_KEYS.includes(key)));
+  if (Object.entries(changes).every(([key, value]) => item[key] === value)) return next;
+
+  Object.assign(item, changes, { confirmed: false });
+  for (const dependent of dependentsOf(fieldId)) next.fields[dependent.id].confirmed = false;
+  record(next, 'updated', fieldId, item.value);
   return next;
 }
-export function resolveConflict(state, decision, note) {
-  const field = FIELDS.find(item => item.id === 'amount');
-  return updateField(state, 'amount', { resolution: decision, value: decision === 'amended' ? field.amendment : field.initial, sourceIndex: decision === 'amended' ? 1 : 0, note });
+
+export function resolveConflict(state, fieldId, optionKey, note) {
+  const option = fieldById(fieldId)?.options?.find(candidate => candidate.key === optionKey);
+  if (!option) throw new Error('Choose one of the conflicting values.');
+  return updateField(state, fieldId, { resolution: option.key, value: option.value, sourceIndex: option.sourceIndex, note });
 }
+
 export function confirmField(state, fieldId) {
-  editable(state);
+  assertEditable(state);
   const error = validateField(state, fieldId);
   if (error) throw new Error(error);
+
   const next = clone(state);
-  if (!next.fields[fieldId].confirmed) log(next, 'confirmed', fieldId, next.fields[fieldId].value);
+  if (!next.fields[fieldId].confirmed) record(next, 'confirmed', fieldId, next.fields[fieldId].value);
   next.fields[fieldId].confirmed = true;
   return next;
 }
+
 export function unconfirmField(state, fieldId) {
-  editable(state);
+  assertEditable(state);
   const next = clone(state);
   if (!next.fields[fieldId]) throw new Error('Unknown field.');
   next.fields[fieldId].confirmed = false;
   return next;
 }
+
 export function reviewProgress(state) {
-  const confirmed = FIELDS.filter(field => state.fields[field.id].confirmed && !validateField(state, field.id)).length;
-  const outstanding = FIELDS.filter(field => !state.fields[field.id].confirmed || validateField(state, field.id));
-  return { confirmed, total: FIELDS.length, outstanding, canApprove: confirmed === FIELDS.length && state.status === 'draft' };
+  const isDone = field => state.fields[field.id].confirmed && !validateField(state, field.id);
+  const outstanding = FIELDS.filter(field => !isDone(field));
+  const confirmed = FIELDS.length - outstanding.length;
+  return { confirmed, total: FIELDS.length, outstanding, canApprove: outstanding.length === 0 && state.status === 'draft' };
 }
+
 export function approve(state) {
   if (!reviewProgress(state).canApprove) throw new Error('Confirm every required field before approval.');
   const next = clone(state);
-  const at = new Date().toISOString();
   next.status = 'approved';
-  next.approval = { at, reviewer: DEAL.reviewer, fields: clone(next.fields) };
-  log(next, 'approved', null, 'Approved snapshot locked');
+  next.approval = { at: new Date().toISOString(), reviewer: DEAL.reviewer, fields: clone(next.fields) };
+  record(next, 'approved', null, 'Approved snapshot locked');
   return next;
 }
+
 export function reopen(state) {
-  if (state.status !== 'approved') return clone(state);
   const next = clone(state);
+  if (state.status !== 'approved') return next;
   next.status = 'draft';
   next.approval = null;
-  for (const field of Object.values(next.fields)) field.confirmed = false;
-  log(next, 'reopened', null, 'All fields require confirmation for a new approval');
+  for (const item of Object.values(next.fields)) item.confirmed = false;
+  record(next, 'reopened', null, 'All fields require confirmation for a new approval');
   return next;
 }
+
 export function exportReview(state) {
   const fields = state.status === 'approved' ? state.approval.fields : state.fields;
   return {
-    schemaVersion: 1, dealId: DEAL.id, dealName: DEAL.name, status: state.status,
-    exportedAt: new Date().toISOString(), prototype: true,
+    schemaVersion: 1,
+    dealId: DEAL.id,
+    dealName: DEAL.name,
+    status: state.status,
+    exportedAt: new Date().toISOString(),
+    prototype: true,
     approval: state.approval ? { at: state.approval.at, reviewer: state.approval.reviewer } : null,
-    fields: FIELDS.map(field => ({ id: field.id, label: field.label, value: fields[field.id].value, reviewed: fields[field.id].confirmed, source: field.sources[fields[field.id].sourceIndex], originalExtraction: field.initial, resolution: fields[field.id].resolution || null, reviewerNote: fields[field.id].note || null })),
+    fields: FIELDS.map(field => {
+      const item = fields[field.id];
+      return {
+        id: field.id,
+        label: field.label,
+        value: item.value,
+        reviewed: item.confirmed,
+        source: field.sources[item.sourceIndex],
+        originalExtraction: field.initial,
+        resolution: item.resolution || null,
+        reviewerNote: item.note || null,
+      };
+    }),
     activity: clone(state.activity),
   };
 }
-export function serializeState(state) { return JSON.stringify(state); }
+
+export const serializeState = state => JSON.stringify(state);
+
+const isTimestamp = value => typeof value === 'string' && !Number.isNaN(Date.parse(value));
+
+const isValidEvent = event =>
+  event && EVENT_ACTIONS.includes(event.action) && typeof event.detail === 'string' && isTimestamp(event.at) &&
+  (event.fieldId === null || Boolean(fieldById(event.fieldId)));
+
+const isValidItem = (field, item) =>
+  item && typeof item.value === 'string' && typeof item.note === 'string' &&
+  typeof item.confirmed === 'boolean' && typeof item.resolution === 'string' &&
+  Number.isInteger(item.sourceIndex) && Boolean(field.sources[item.sourceIndex]);
+
+const isValidApproval = state =>
+  isTimestamp(state.approval?.at) &&
+  state.approval.reviewer === DEAL.reviewer &&
+  JSON.stringify(state.approval.fields) === JSON.stringify(state.fields) &&
+  FIELDS.every(field => state.fields[field.id].confirmed && !validateField(state, field.id));
+
 export function restoreState(raw) {
-  try {
-    const state = JSON.parse(raw);
-    if (state.version !== 1 || state.dealId !== DEAL.id || !['draft', 'approved'].includes(state.status) || !Array.isArray(state.activity)) return null;
-    if (state.activity.some(event => !event || !['updated', 'confirmed', 'approved', 'reopened'].includes(event.action) || typeof event.detail !== 'string' || typeof event.at !== 'string' || Number.isNaN(Date.parse(event.at)) || (event.fieldId !== null && !FIELDS.some(field => field.id === event.fieldId)))) return null;
-    if (!FIELDS.every(field => {
-      const item = state.fields?.[field.id];
-      return item && typeof item.value === 'string' && typeof item.note === 'string' && typeof item.confirmed === 'boolean' && typeof item.resolution === 'string' && Number.isInteger(item.sourceIndex) && Boolean(field.sources[item.sourceIndex]);
-    })) return null;
-    if (state.status === 'approved' && (typeof state.approval?.at !== 'string' || Number.isNaN(Date.parse(state.approval.at)) || state.approval.reviewer !== DEAL.reviewer || JSON.stringify(state.approval.fields) !== JSON.stringify(state.fields) || FIELDS.some(field => !state.fields[field.id].confirmed || validateField(state, field.id)))) return null;
-    if (state.status === 'draft') state.approval = null;
-    return state;
-  } catch { return null; }
+  let state;
+  try { state = JSON.parse(raw); } catch { return null; }
+
+  if (state?.version !== 1 || state.dealId !== DEAL.id) return null;
+  if (!['draft', 'approved'].includes(state.status)) return null;
+  if (!Array.isArray(state.activity) || !state.activity.every(isValidEvent)) return null;
+  if (!FIELDS.every(field => isValidItem(field, state.fields?.[field.id]))) return null;
+  if (state.status === 'approved' && !isValidApproval(state)) return null;
+  if (state.status === 'draft') state.approval = null;
+  return state;
 }

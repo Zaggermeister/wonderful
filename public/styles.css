@@ -31,7 +31,6 @@ button { cursor: pointer; }
 
 #app { height: 100vh; display: flex; flex-direction: column; }
 
-/* Top bar */
 .topbar {
   display: flex; align-items: center; gap: 24px;
   padding: 10px 20px; background: var(--paper); border-bottom: 1px solid var(--line);
@@ -44,10 +43,8 @@ button { cursor: pointer; }
 .meta { display: flex; align-items: center; gap: 4px; color: var(--ink); }
 .meta .link { margin-left: 14px; }
 
-/* Two panes */
 .split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(420px, 1fr); }
 
-/* Document pane */
 .doc-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-right: 1px solid var(--line); background: #e9ebee; }
 .doc-tabs { display: flex; gap: 2px; padding: 8px 12px 0; background: var(--bg); border-bottom: 1px solid var(--line); overflow-x: auto; }
 .doc-tabs button {
@@ -73,7 +70,6 @@ button { cursor: pointer; }
 .page-foot { margin: 28px 0 0; font-size: 11px; color: var(--muted); text-align: right; font-family: var(--sans); }
 .doc-note { text-align: center; color: var(--muted); font-size: 12px; margin: 0; }
 
-/* Terms pane */
 .terms-pane { display: flex; flex-direction: column; min-height: 0; background: var(--paper); }
 .terms-scroll { flex: 1; overflow-y: auto; padding: 6px 20px 20px; }
 .section-title { font-size: 13px; font-weight: 600; margin: 18px 0 6px; color: var(--ink); }
@@ -97,7 +93,6 @@ button { cursor: pointer; }
 .note { margin: 4px 0 0 calc(9.5em + 12px); color: var(--muted); font-size: 13px; }
 .ok { color: var(--ok); font-size: 13px; }
 
-/* Inline editor */
 .editor { margin: 10px 0 4px calc(9.5em + 12px); display: grid; gap: 6px; }
 .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
 .input { width: 100%; padding: 6px 8px; border: 1px solid #b9bec4; border-radius: 3px; background: var(--paper); }
@@ -109,7 +104,6 @@ textarea.input { resize: vertical; }
 .editor-actions { display: flex; gap: 8px; margin-top: 4px; }
 .error { margin: 2px 0 0; color: var(--danger); font-size: 13px; }
 
-/* Buttons */
 .btn { padding: 5px 12px; border: 1px solid #b9bec4; border-radius: 3px; background: var(--paper); }
 .btn:hover { background: var(--bg); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -119,7 +113,6 @@ textarea.input { resize: vertical; }
 .link { border: 0; background: none; padding: 0; color: var(--accent); font-size: 13px; }
 .link:hover { text-decoration: underline; }
 
-/* Footer */
 .terms-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--paper); }
 .progress { margin: 0; color: var(--muted); }
 .progress strong { color: var(--ink); font-weight: 600; }
@@ -130,7 +123,6 @@ textarea.input { resize: vertical; }
 .banner p:last-child { margin: 0; }
 .ok-banner { border-color: #a9d2b5; background: #eef7f1; }
 
-/* Dialog */
 dialog { border: 1px solid var(--line); border-radius: 4px; padding: 0; max-width: 560px; width: calc(100% - 32px); box-shadow: 0 8px 30px rgba(0,0,0,.18); }
 dialog::backdrop { background: rgba(20, 24, 28, .35); }
 .dlg { padding: 18px 20px; }
@@ -146,7 +138,6 @@ dialog::backdrop { background: rgba(20, 24, 28, .35); }
 .toast { position: fixed; bottom: 70px; right: 20px; background: var(--ink); color: #fff; padding: 8px 12px; border-radius: 3px; opacity: 0; transform: translateY(6px); transition: .2s; pointer-events: none; }
 .toast.visible { opacity: 1; transform: none; }
 
-/* Narrow screens: stack document above terms */
 @media (max-width: 900px) {
   #app { height: auto; min-height: 100vh; }
   .topbar { flex-wrap: wrap; gap: 4px 16px; white-space: normal; padding: 10px 16px; }

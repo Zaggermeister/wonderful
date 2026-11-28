@@ -38,26 +38,90 @@ export const DOCUMENTS = [
   ] },
 ];
 
-const source = (document, page, paragraph, clause) => ({ document, page, paragraph, clause });
-export const FIELDS = [
-  { id: 'borrower', label: 'Borrower legal name', group: 'Parties', type: 'text', initial: 'Northstar Renewables (Pty) Ltd', sources: [source('agreement', 1, 'parties', 'Parties'), source('certificate', 1, 'company', '1. Registered entity')] },
-  { id: 'registration', label: 'Registration number', group: 'Parties', type: 'text', initial: '2019/284731/07', sources: [source('certificate', 1, 'company', '1. Registered entity')] },
-  { id: 'lender', label: 'Lender', group: 'Parties', type: 'text', initial: 'Aurora Bank Limited', sources: [source('agreement', 1, 'parties', 'Parties')] },
-  { id: 'amount', label: 'Facility amount', group: 'Facility', type: 'money', initial: '250000000', issue: 'conflict', sources: [source('agreement', 1, 'amount', '2.2 Total commitments'), source('amendment', 1, 'amendamount', '2. Amendment of commitments')], amendment: '300000000' },
-  { id: 'currency', label: 'Currency', group: 'Facility', type: 'currency', initial: 'ZAR', sources: [source('agreement', 1, 'type', '2.1 The facility')] },
-  { id: 'facilityType', label: 'Facility type', group: 'Facility', type: 'text', initial: 'Senior secured term loan', sources: [source('agreement', 1, 'type', '2.1 The facility')] },
-  { id: 'margin', label: 'Interest margin', group: 'Pricing', type: 'percent', initial: '2.75', issue: 'check', sources: [source('agreement', 2, 'pricing', '8.1 Calculation of interest')], suffix: '% p.a.' },
-  { id: 'benchmark', label: 'Reference rate', group: 'Pricing', type: 'text', initial: '3-month JIBAR', sources: [source('agreement', 2, 'pricing', '8.1 Calculation of interest')] },
-  { id: 'frequency', label: 'Payment frequency', group: 'Pricing', type: 'frequency', initial: '', issue: 'missing', sources: [source('schedule', 1, 'frequency', '1. Payment frequency')] },
-  { id: 'signingDate', label: 'Agreement date', group: 'Dates', type: 'date', initial: '2026-06-12', sources: [source('agreement', 1, 'parties', 'Parties')] },
-  { id: 'effectiveDate', label: 'Amendment effective date', group: 'Dates', type: 'date', initial: '2026-07-01', sources: [source('amendment', 1, 'effective', '3. Effective date')] },
-  { id: 'maturity', label: 'Maturity date', group: 'Dates', type: 'date', initial: '2031-06-30', sources: [source('agreement', 2, 'maturity', '9.1 Final repayment')] },
-];
+export const FREQUENCIES = ['Monthly', 'Quarterly', 'Semi-annually', 'Annually'];
 
-export function formatValue(field, value) {
-  if (!value) return 'Not extracted';
-  if (field.type === 'money') return `R ${Number(value).toLocaleString('en-ZA')}`;
-  if (field.type === 'percent') return `${value}% p.a.`;
-  if (field.type === 'date') return new Date(`${value}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  return value;
-}
+const source = (document, page, paragraph, clause) => ({ document, page, paragraph, clause });
+
+const SOURCES = {
+  parties: source('agreement', 1, 'parties', 'Parties'),
+  facility: source('agreement', 1, 'type', '2.1 The facility'),
+  commitments: source('agreement', 1, 'amount', '2.2 Total commitments'),
+  pricing: source('agreement', 2, 'pricing', '8.1 Calculation of interest'),
+  maturity: source('agreement', 2, 'maturity', '9.1 Final repayment'),
+  amendedCommitments: source('amendment', 1, 'amendamount', '2. Amendment of commitments'),
+  effectiveDate: source('amendment', 1, 'effective', '3. Effective date'),
+  frequency: source('schedule', 1, 'frequency', '1. Payment frequency'),
+  company: source('certificate', 1, 'company', '1. Registered entity'),
+};
+
+export const FIELDS = [
+  {
+    id: 'borrower', label: 'Borrower legal name', type: 'text',
+    initial: 'Northstar Renewables (Pty) Ltd',
+    sources: [SOURCES.parties, SOURCES.company],
+  },
+  {
+    id: 'registration', label: 'Registration number', type: 'text',
+    initial: '2019/284731/07',
+    sources: [SOURCES.company],
+  },
+  {
+    id: 'lender', label: 'Lender', type: 'text',
+    initial: 'Aurora Bank Limited',
+    sources: [SOURCES.parties],
+  },
+  {
+    id: 'amount', label: 'Facility amount', type: 'money',
+    initial: '250000000',
+    issue: 'conflict',
+    sources: [SOURCES.commitments, SOURCES.amendedCommitments],
+    options: [
+      { key: 'original', value: '250000000', sourceIndex: 0, context: 'signed 12 Jun 2026' },
+      { key: 'amended', value: '300000000', sourceIndex: 1, context: 'effective 1 Jul 2026' },
+    ],
+  },
+  {
+    id: 'currency', label: 'Currency', type: 'currency',
+    initial: 'ZAR',
+    sources: [SOURCES.facility],
+  },
+  {
+    id: 'facilityType', label: 'Facility type', type: 'text',
+    initial: 'Senior secured term loan',
+    sources: [SOURCES.facility],
+  },
+  {
+    id: 'margin', label: 'Interest margin', type: 'percent',
+    initial: '2.75',
+    issue: 'check',
+    sources: [SOURCES.pricing],
+  },
+  {
+    id: 'benchmark', label: 'Reference rate', type: 'text',
+    initial: '3-month JIBAR',
+    sources: [SOURCES.pricing],
+  },
+  {
+    id: 'frequency', label: 'Payment frequency', type: 'frequency',
+    initial: '',
+    issue: 'missing',
+    sources: [SOURCES.frequency],
+  },
+  {
+    id: 'signingDate', label: 'Agreement date', type: 'date',
+    initial: '2026-06-12',
+    sources: [SOURCES.parties],
+  },
+  {
+    id: 'effectiveDate', label: 'Amendment effective date', type: 'date',
+    initial: '2026-07-01',
+    sources: [SOURCES.effectiveDate],
+    notBefore: 'signingDate',
+  },
+  {
+    id: 'maturity', label: 'Maturity date', type: 'date',
+    initial: '2031-06-30',
+    sources: [SOURCES.maturity],
+    after: 'signingDate',
+  },
+];
