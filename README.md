@@ -11,16 +11,16 @@ Editing an accepted term clears its acceptance, so it has to be accepted again. 
 ## Run it
 
 ```sh
-docker compose up --build -d
+docker compose up
 ```
 
-Then open **http://localhost:3000**. To use another port with Docker, set `PORT=3001` in a `.env` file next to `docker-compose.yml`.
+Then open **http://localhost:3000**. The first run builds the image. After changing the code, use `docker compose up --build`. To use another port, set `PORT=3001` in a `.env` file next to `docker-compose.yml`.
 
 Tests and local development (Node.js 20+):
 
 ```sh
 npm install
-npm test        # review-rule tests
+npm test        # review-rule and selector tests
 npm run dev     # Vite dev server on http://localhost:3000
 ```
 
@@ -32,6 +32,7 @@ Built with React 18 and Vite. Radix provides the accessible confirmation dialog;
 - The extraction service returns, for each term, a value, its source location (document, page, clause) and a flag when it is unsure, missing a value, or sees documents that disagree.
 - A newer document doesn't automatically win. An amendment only changes a term if its own wording says so, so the person decides and records why.
 - One reviewer approves each deal, and approval sends one record downstream.
+- This is a custom build I'd be helping Aurora Bank implement. Their own engineers would take it from proof of concept to production and maintain it afterwards.
 - The setting is South African: a ZAR facility to a (Pty) Ltd borrower with a CIPC registration number, priced off 3-month JIBAR.
 
 ## Key decisions
@@ -40,15 +41,19 @@ Built with React 18 and Vite. Radix provides the accessible confirmation dialog;
 - **Flagged items first.** The items the AI was unsure about sit at the top under "Needs your attention". Each has its own fix: choose between two amounts and give a reason, correct a value, or enter a missing one.
 - **Accepting is explicit, but cheap.** Every term needs a human "Accept". Unflagged terms can be accepted in one batch after a confirmation that lists them. Whether that's acceptable is a question to put to deal managers.
 - **The approval step shows what changed.** Before sending, the reviewer sees every value they changed from the AI's extraction, with their notes. Approval locks the record, and reopening means accepting every term again.
+- **Built in React, not plain JavaScript.** Because Aurora Bank's own engineers would take this from proof of concept to production and maintain it, the codebase should look like something they can pick up on day one: React and Vite, small components, and the review rules in plain, tested functions with no framework inside them. There's no UI kit, so it can be restyled to the bank's design system without fighting someone else's look.
 - **A plain, quiet interface.** System fonts and thin borders, with colour used only for flags and the highlighted clause. It's an internal tool people use all day, not a dashboard.
 
 ## With more time
 
 1. Put it in front of deal managers. Can they find the evidence without help? Do they trust bulk-accept? What would stop them from approving?
 2. Use a real PDF viewer with highlighted regions and the extraction's confidence scores in place of the text excerpts.
-3. Add a deal queue, assignment, a second approver for large or changed deals, and a shared audit history (it's currently stored in the browser only).
-4. Cover more of the real field schema and cross-checks (currency against the amount, dates in order, covenants), plus terms that come from more than one document.
-5. Define the downstream contract: versioning, failed delivery, and re-sending after a reopen.
+3. Add authentication (the bank's single sign-on) and roles, so reviews and approvals are tied to real people.
+4. Replace browser storage with the bank's storage systems: a shared database for reviews and an append-only audit history.
+5. Add a deal queue and assignment, with a second approver for large or changed deals (the four-eyes check), and email notifications so deal managers and their second reviewer know when a deal is ready, needs another look or has been approved.
+6. Cover more of the real field schema and cross-checks (currency against the amount, covenants), plus terms that come from more than one document.
+7. Define the downstream contract: versioning, failed delivery, and re-sending after a reopen.
+8. Add UI tests. The review rules have automated tests, but the screens have only been checked by hand.
 
 ## Implementation notes
 
@@ -61,7 +66,7 @@ Things that aren't obvious from reading the code:
 - **The highlighted clause follows what you're considering.** While resolving the conflict, the document shows the option you've picked, before you save it.
 - **Scrolling is triggered by counters.** `revealTick` and `rowRevealTick` in `useSelection` are bumped when the document or term list should scroll. That's how selecting a term scrolls the document, but clicking a clause in the document doesn't.
 - **Enter saves, except in the reason box.** Enter accepts from single-line inputs. The conflict reason is a textarea, so Enter adds a new line there.
-- **Dialogs use Radix.** It handles Escape, focus trapping and returning focus. The plain-JS version used a native `<dialog>`, whose leftover `returnValue` let Escape count as "OK".
+- **Dialogs use Radix.** It handles Escape, focus trapping and returning focus. An earlier plain-JavaScript version used a native `<dialog>`, whose leftover `returnValue` let Escape count as "OK".
 - **Dates are formatted at midday UTC,** so a date like 12 Jun 2026 doesn't shift by a day in other timezones.
 - **Caching:** nginx serves `index.html` with `no-cache` and the hashed files in `/assets/` with a one-year cache. A rebuild changes the asset filenames, so browsers never run stale code.
 - **The diagram** in `docs/` is exported from `review-flow.mmd` with plain-text labels (`htmlLabels: false`), because some Markdown viewers drop HTML labels inside an SVG image.
